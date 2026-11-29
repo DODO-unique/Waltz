@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AuthContractSchema, RegistrationContractSchema } from '../../common/validators/contract.validator.js';
+import { AuthContractSchema, RegistrationContractSchema } from './contract.validator.js';
 
 export const ContractSchema = z.object({
     auth: AuthContractSchema,
