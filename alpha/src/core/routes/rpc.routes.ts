@@ -1,14 +1,18 @@
 import { Router } from "express";
-import { operationalRequestSchema } from "../validators/core.validators.js";
+import { operationalRequestSchema } from "../schemas/core.validators.js";
 import { autethenticator } from "../middleware/authentication.middleware.js";
 import { info, fail, done } from "../../common/util/logger.js";
 import { getClientContract } from "../repository/database/operational.database.js";
-import { genAuthSchema, genRegistrationSchema } from "../validators/generate.validator.js";
+import { genAuthSchema, genRegistrationSchema } from "../schemas/generate.validator.js";
 import { createTransaction, getJSONParsedValue, isAlive, redisEntry } from "../repository/redis/api.redis.js";
 import process from "node:process";
 // import { AuthContract } from "../validators/waltz.contract.validator.js";
 
-const BASE_URL = process.env.BASE_URL;
+const BASE_URL = process.env.BASE_URL
+
+if (typeof BASE_URL === "undefined") {
+    fail("Base URL is undefined")
+}
 
 
 const route = Router();
@@ -66,7 +70,7 @@ route.post("/request", autethenticator(), async (req, res) => {
 
         // create a transaction
         const transactionId = crypto.randomUUID()
-        const transactionURL = `https://${BASE_URL}/waltz/${transactionId}`
+        const transactionURL = `${BASE_URL}/waltz/${transactionId}`
         
         const result = await createTransaction({
             tKey: transactionId,
