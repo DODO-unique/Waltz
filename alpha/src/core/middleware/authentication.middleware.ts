@@ -3,6 +3,16 @@ import jwt from "jsonwebtoken";
 import { getSecret } from "../repository/database/operational.database.js";
 import { fail, info } from "../../common/util/logger.js";
 
+
+/**
+ * Creates an Express middleware that authenticates requests using an HS256 JWT.
+ *
+ * Reads the bearer token from the Authorization header and the client ID from
+ * the request body, retrieves the client's secret, and verifies the token.
+ * When verification succeeds, the verified payload replaces the request body.
+ *
+ * @returns An Express request handler that authenticates incoming requests.
+ */
 export const autethenticator = (): RequestHandler => {
     // This funciton verifies the jwt token and adds the jwt payload to request body.
     // Note that the request body is not validated.
