@@ -7,16 +7,17 @@ import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import { getSecret } from "../repository/database/operational.database.js";
 import { claimAuthAttempt } from "../repository/redis/api.redis.js";
-import { AuthRequestDataSchema, AuthSubmissionSchema, type formSubmission, formSubmissionSchema, RegistrationSubmissionSchema } from "../validators/web.validator.js";
+import { AuthRequestDataSchema, AuthSubmissionSchema, type preparedSubmission, formSubmissionSchema, RegistrationSubmissionSchema } from "../schemas/web.validator.js";
 import typeValidator from "../../common/middleware/validation.middleware.js";
+import { rateLimiter } from "../middleware/throttle.js";
 
 const route = Router();
 
-route.get("/waltz/health", (_, res) => {
+route.get("/health", (_, res) => {
     return res.status(200).send("Endpoint working!")
 })
 
-route.get("/waltz/:id", async (req, res) => {
+route.get("/:id", async (req, res) => {
     const tKey = req.params.id
 
     const tValue = await isAlive(tKey)
@@ -32,7 +33,7 @@ route.get("/waltz/:id", async (req, res) => {
     return res.type("html").send(html)
 })
 
-route.get("/waltz/:id/form.js", async (req, res) => {
+route.get("/:id/form.js", async (req, res) => {
     const tValue = await getRawValue(req.params.id)
 
     if (!tValue) {
@@ -56,8 +57,8 @@ route.get("/waltz/:id/form.js", async (req, res) => {
     return res.type("application/javascript").send(script);
 })
 
-route.post("/waltz/submit", typeValidator(formSubmissionSchema), async (req, res) => {
-    const validatedPayload: formSubmission = req.body
+route.post("/submit", typeValidator(formSubmissionSchema), rateLimiter(), async (req, res) => {
+    const validatedPayload: preparedSubmission = req.body
 
     const tValue: null | transactionBody = await getJSONParsedValue(validatedPayload.tkey)
 
@@ -87,16 +88,16 @@ route.post("/waltz/submit", typeValidator(formSubmissionSchema), async (req, res
         // ↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓
         // Rate limiting
         // note attempt, we'd need this.
-        const attempt = await claimAuthAttempt(validatedPayload.tkey)
-        if (attempt === null) {
-            return res.status(404).send("Authentication transaction expired")
-        }
-        if (attempt > 3) {
-            return res.status(429).send({
-                message: "Authentication attempt limit reached",
-                attemptsRemaining: 0
-            })
-        }
+        // const attempt = await claimAuthAttempt(validatedPayload.tkey)
+        // if (attempt === null) {
+        //     return res.status(404).send("Authentication transaction expired")
+        // }
+        // if (attempt > 3) {
+        //     return res.status(429).send({
+        //         message: "Authentication attempt limit reached",
+        //         attemptsRemaining: 0
+        //     })
+        // }
         // ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑
 
 
@@ -121,7 +122,7 @@ route.post("/waltz/submit", typeValidator(formSubmissionSchema), async (req, res
         }
 
         if (!identifiersMatch || !passwordMatches) {
-            const attemptsRemaining = 3 - attempt
+            const attemptsRemaining = 3 - validatedPayload.attempt
             fail("Authentication failed", { attemptsRemaining })
             return res.status(401).send({
                 message: attemptsRemaining //if this is zero, authentication limit reached.
