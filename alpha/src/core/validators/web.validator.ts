@@ -17,7 +17,7 @@ export const RegistrationSubmissionSchema = z.object({
 
 export const AuthSubmissionSchema = z.object({
     identifier: z.object({
-        email: z.string().email().optional(),
+        email: z.email().optional(),
         username: z.string().min(1).optional(),
     }).refine(value => value.email || value.username),
     password: z.string().min(1),
@@ -25,7 +25,7 @@ export const AuthSubmissionSchema = z.object({
 
 export const AuthRequestDataSchema = z.object({
     identifier: z.object({
-        email: z.string().email().optional(),
+        email: z.email().optional(),
         username: z.string().min(1).optional(),
     }).refine(value => value.email || value.username),
     password: z.object({
