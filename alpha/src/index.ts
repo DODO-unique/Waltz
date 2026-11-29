@@ -4,17 +4,21 @@ import client from "./client/index.js";
 import swaggerUi from "swagger-ui-express";
 import swaggerJsDoc from "swagger-jsdoc";
 import { swaggerDocument } from "./common/lib/swagger.js";
+import redis from "./common/lib/redis.js";
+import { info } from "./common/util/logger.js";
 
 
 const app = Express();
 
 app.use(Express.json());
-app.use("/", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 // mount the client
 app.use("/client", client);
 // mount the core
 app.use(core);
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
+await redis.connect();
+info("Redis connected!");
 
 const PORT = 3000;
 
