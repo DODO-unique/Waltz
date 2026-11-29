@@ -1,5 +1,5 @@
 import { type UUID } from "crypto";
-import type { transactionBody } from "../../types/rpc.types.js";
+import type { transactionBody } from "../../types/core.types.js";
 import { setEntry, getEntry } from "./core.redis.js";
 import {
 	incrementEntry,
@@ -71,9 +71,18 @@ export async function redisEntry(payload: testRedisPaylaod) {
  * @param key Redis key of the transaction.
  * @returns The parsed transaction value, or `null` if the key does not exist.
  */
-export async function getTransaction(key: string) {
+export async function getJSONParsedValue(key: string) {
 	const result = await getEntry(key);
 	return result ? JSON.parse(result) : result;
+}
+
+/**
+ * Retrieves a transaction value from Redis without parsing it.
+ * @param key Redis key to check.
+ * @returns The stored string, or `null` if the key does not exist.
+ */
+export async function getRawValue(key: string) {
+    return await getEntry(key);
 }
 
 /**
