@@ -1,0 +1,481 @@
+openapi: 3.1.0
+info:
+  title: Waltz API
+  version: 2.0.0-alpha
+  license:
+    name: ISC
+  description: |
+    API for registering Waltz clients and creating or completing authentication
+    and registration transactions.
+
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+
+tags:
+  - name: Client
+    description: Client registration operations
+  - name: Core
+    description: Core transaction and Redis operations
+  - name: Web
+    description: Browser transaction forms
+  - name: Diagnostics
+    description: API connectivity checks
+
+security: []
+
+paths:
+  /test:
+    get:
+      tags: [Diagnostics]
+      summary: Check whether the API is reachable
+      operationId: testConnection
+      responses:
+        "200":
+          description: Connection status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  Are you connected:
+                    type: string
+                    example: "Yes"
+                  Is this a good example:
+                    type: string
+                    example: "No"
+
+  /client/health:
+    get:
+      tags: [Client]
+      summary: Check the client service
+      operationId: getClientHealth
+      responses:
+        "200":
+          description: Client service is available
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Got you!
+
+  /client/add/client:
+    post:
+      tags: [Client]
+      summary: Register a client
+      description: Creates a client, security record, and contract.
+      operationId: addClient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateClient"
+      responses:
+        "201":
+          description: Client created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [clientId, clientSecret]
+                properties:
+                  clientId:
+                    type: string
+                    format: uuid
+                  clientSecret:
+                    type: string
+                    format: uuid
+        "400":
+          description: Invalid request body or persistence failure
+          content:
+            text/plain:
+              schema:
+                type: string
+              examples:
+                invalidFormat:
+                  value: "Waltz type validator middleware: Incorrect request format"
+
+  /core/status:
+    get:
+      tags: [Core]
+      summary: Check the core service
+      operationId: getCoreStatus
+      responses:
+        "200":
+          description: Core service is available
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Service is available.
+
+  /core/redis/status:
+    post:
+      tags: [Core]
+      summary: Create a Redis status entry
+      operationId: createRedisStatus
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RedisStatusEntry"
+      responses:
+        "201":
+          description: Redis entry created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Redis entry created
+
+  /core/redis/status/check:
+    get:
+      tags: [Core]
+      summary: Check whether a Redis key exists
+      operationId: checkRedisStatus
+      parameters:
+        - name: key
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Redis key status
+          content:
+            text/plain:
+              schema:
+                type: string
+                enum: [Alive, Dead]
+
+  /core/request/fetch:
+    get:
+      tags: [Core]
+      summary: Fetch a stored transaction value
+      operationId: fetchTransaction
+      parameters:
+        - name: tkey
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Stored transaction value
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  Tkey:
+                    type: string
+                  Tvalue:
+                    description: Parsed transaction value
+
+  /core/request:
+    post:
+      tags: [Core]
+      summary: Create an authentication or registration transaction
+      operationId: createOperationalRequest
+      security:
+        - clientBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationalRequest"
+      responses:
+        "200":
+          description: Transaction created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionCreated"
+        "400":
+          description: Invalid payload or contract
+          content:
+            text/plain:
+              schema:
+                type: string
+        "404":
+          description: Client or contract not found
+        "401":
+          description: Invalid or missing client bearer token
+
+  /waltz/health:
+    get:
+      tags: [Web]
+      summary: Check the Waltz web service
+      operationId: getWaltzHealth
+      responses:
+        "200":
+          description: Web service is available
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Endpoint working!
+
+  /waltz/{id}:
+    get:
+      tags: [Web]
+      summary: Display a transaction form
+      operationId: getWaltzForm
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: HTML transaction form
+          content:
+            text/html:
+              schema:
+                type: string
+        "404":
+          description: Transaction expired or does not exist
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  /waltz/{id}/form.js:
+    get:
+      tags: [Web]
+      summary: Get the JavaScript configuration for a transaction
+      operationId: getWaltzFormScript
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: JavaScript form configuration
+          content:
+            application/javascript:
+              schema:
+                type: string
+        "404":
+          description: Transaction expired or does not exist
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  /waltz/submit:
+    post:
+      tags: [Web]
+      summary: Submit an authentication or registration form
+      operationId: submitWaltzForm
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FormSubmission"
+      responses:
+        "200":
+          description: Submission completed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        "400":
+          description: Invalid submission or missing transaction configuration
+        "401":
+          description: Invalid authentication credentials
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  attemptsRemaining:
+                    type: integer
+                    minimum: 0
+                    maximum: 3
+        "404":
+          description: Transaction expired or does not exist
+        "429":
+          description: Authentication attempt limit reached
+        "500":
+          description: Transaction is incorrectly configured
+        "502":
+          description: The callback endpoint could not be reached or returned an error
+
+components:
+  securitySchemes:
+    clientBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT signed with the client's stored secret.
+
+  schemas:
+    ContractFieldFlags:
+      type: object
+      properties:
+        username:
+          type: boolean
+          default: false
+        fullname:
+          type: boolean
+          default: false
+        age:
+          type: boolean
+          default: false
+        address:
+          type: boolean
+          default: false
+        password:
+          type: boolean
+          default: false
+
+    AuthIdentifierFlags:
+      type: object
+      properties:
+        email:
+          type: boolean
+          default: false
+        username:
+          type: boolean
+          default: false
+      anyOf:
+        - required: [email]
+        - required: [username]
+
+    AuthContract:
+      type: object
+      required: [identifier, password]
+      properties:
+        identifier:
+          $ref: "#/components/schemas/AuthIdentifierFlags"
+        password:
+          type: boolean
+          default: false
+
+    RegistrationContract:
+      $ref: "#/components/schemas/ContractFieldFlags"
+
+    Contract:
+      type: object
+      required: [auth, registration]
+      properties:
+        auth:
+          $ref: "#/components/schemas/AuthContract"
+        registration:
+          $ref: "#/components/schemas/RegistrationContract"
+
+    ContractPacket:
+      type: object
+      required: [callback_url, contract]
+      properties:
+        id:
+          type: string
+          format: uuid
+        callback_url:
+          type: string
+          format: uri
+        contract:
+          $ref: "#/components/schemas/Contract"
+
+    SecurityInput:
+      type: object
+      required: [clientSecret, passwordHash]
+      properties:
+        clientSecret:
+          type: string
+          format: uuid
+        passwordHash:
+          type: string
+
+    CreateClient:
+      type: object
+      required: [name, email, contracts, security]
+      properties:
+        name:
+          type: string
+          maxLength: 400
+        email:
+          type: string
+          format: email
+        contracts:
+          $ref: "#/components/schemas/ContractPacket"
+        security:
+          $ref: "#/components/schemas/SecurityInput"
+
+    RedisStatusEntry:
+      type: object
+      required: [Id, value, expiry]
+      properties:
+        Id:
+          type: string
+          format: uuid
+        value:
+          type: string
+        expiry:
+          type: integer
+          minimum: 1
+          description: Entry lifetime in seconds
+
+    ContractIdentity:
+      type: object
+      required: [clientId]
+      properties:
+        contractId:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+
+    OperationalRequest:
+      type: object
+      required: [ID, reqType, reqBody]
+      properties:
+        ID:
+          $ref: "#/components/schemas/ContractIdentity"
+        reqType:
+          type: string
+          enum: [register, auth]
+        reqBody:
+          type: object
+          additionalProperties: true
+
+    TransactionCreated:
+      type: object
+      required: [transactionId, transactionURL]
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        transactionURL:
+          type: string
+          format: uri
+
+    FormSubmission:
+      type: object
+      required: [tkey, body]
+      properties:
+        tkey:
+          type: string
+          format: uuid
+        body:
+          type: object
+          additionalProperties: true
