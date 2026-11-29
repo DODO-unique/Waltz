@@ -1,5 +1,5 @@
 import { prisma } from '../../common/lib/prisma.js';
-import { type Security } from '../validators/operation.validator.js';
+import { type Security } from '../../common/validators/operation.validator.js';
 import type { persistenceResult } from '../types/types.js';
 import { done } from '../../common/util/logger.js';
 
