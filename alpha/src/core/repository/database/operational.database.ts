@@ -1,6 +1,6 @@
 import { prisma } from "../../../common/lib/prisma.js";
 import { type Contract } from "../../../common/validators/operation.validator.js";
-import { type ContractIdentityPayload } from "../../validators/core.validators.js";
+import { type ContractIdentityPayload } from "../../schemas/core.validators.js";
 import { fail } from "../../../common/util/logger.js";
 import type { AuthContract, RegistrationContract } from "../../../common/validators/contract.validator.js";
 
