@@ -10,7 +10,7 @@ app.use(Express.json());
 // mount the client
 app.use("/client", client);
 // mount the core
-app.use("/core", core);
+app.use(core);
 
 
 const PORT = 3000;
@@ -27,3 +27,4 @@ app.get("/test", (req, res) => {
         "Is this a good example" : "No"
     });
 })
+

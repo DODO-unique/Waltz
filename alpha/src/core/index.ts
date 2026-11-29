@@ -4,7 +4,7 @@ import webRoute from "./routes/web.routes.js";
 
 const core = Router();
 
-core.use(rpcRoute);
-core.use(webRoute);
+core.use("/core", rpcRoute);
+core.use("/waltz", webRoute);
 
 export default core;
