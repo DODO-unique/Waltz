@@ -67,6 +67,9 @@ route.post("/waltz/submit", typeValidator(formSubmissionSchema), async (req, res
     }
 
     if (tValue.rtype === "auth") {
+        // ↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓
+        // parse data from: 1. user's payload 2. client's auth data. 
+        // We compare them later to authenticate user.
         const submission = AuthSubmissionSchema.safeParse(validatedPayload.body)
         if (!submission.success) {
             fail("An error occurred while parsing authentication submission:", submission.error)
@@ -78,7 +81,12 @@ route.post("/waltz/submit", typeValidator(formSubmissionSchema), async (req, res
             fail("Authentication transaction is missing valid request data or client identity:", authReqData.success ? "clientId missing" : authReqData.error)
             return res.status(500).send("Authentication transaction is incorrectly configured")
         }
+        // ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑
 
+
+        // ↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓
+        // Rate limiting
+        // note attempt, we'd need this.
         const attempt = await claimAuthAttempt(validatedPayload.tkey)
         if (attempt === null) {
             return res.status(404).send("Authentication transaction expired")
@@ -89,11 +97,16 @@ route.post("/waltz/submit", typeValidator(formSubmissionSchema), async (req, res
                 attemptsRemaining: 0
             })
         }
+        // ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑
 
-        const { email, username } = submission.data.identifier
+
+        // ↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓
+        //  Authentication.
+        const { email: submittedEmail, username: submittedUsername } = submission.data.identifier
+        const { email: storedEmail, username: storedUsername } = authReqData.data.identifier
         const identifiersMatch =
-            (email === undefined || authReqData.data.identifier.email === email)
-            && (username === undefined || authReqData.data.identifier.username === username)
+            (submittedEmail === undefined || storedEmail === submittedEmail)
+            && (submittedEmail === undefined || storedUsername === submittedUsername)
 
         let passwordMatches: boolean
         try {
@@ -108,16 +121,20 @@ route.post("/waltz/submit", typeValidator(formSubmissionSchema), async (req, res
         }
 
         if (!identifiersMatch || !passwordMatches) {
-            const attemptsRemaining = Math.max(0, 3 - attempt)
+            const attemptsRemaining = 3 - attempt
             fail("Authentication failed", { attemptsRemaining })
             return res.status(401).send({
-                message: attemptsRemaining
+                message: attemptsRemaining //if this is zero, authentication limit reached.
                     ? "Invalid credentials"
                     : "Invalid credentials; authentication attempt limit reached",
                 attemptsRemaining
             })
         }
+        // ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑
 
+
+        // ↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓
+        // sign a JWT token
         const clientSecret = await getSecret(tValue.clientId)
         if (!clientSecret) {
             fail("No client secret found for authentication transaction", tValue.clientId)
@@ -129,7 +146,10 @@ route.post("/waltz/submit", typeValidator(formSubmissionSchema), async (req, res
             clientSecret,
             { algorithm: "HS256", expiresIn: "5m" }
         )
+        // ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑
 
+        // ↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓
+        // craft and send a response
         try {
             const callbackResponse = await fetch(`${tValue.callback_url.replace(/\/+$/, "")}/auth`, {
                 method: "POST",
@@ -139,7 +159,7 @@ route.post("/waltz/submit", typeValidator(formSubmissionSchema), async (req, res
                 },
                 body: JSON.stringify({ token })
             })
-
+            
             if (!callbackResponse.ok) {
                 fail("Authentication callback returned an unsuccessful response:", callbackResponse.status)
                 return res.status(502).send("Authentication callback failed")
@@ -148,8 +168,12 @@ route.post("/waltz/submit", typeValidator(formSubmissionSchema), async (req, res
             fail("Could not send authentication token to callback:", callbackError)
             return res.status(502).send("Could not reach authentication callback")
         }
-
-        return res.status(200).send({ message: "Authenticated successfully" })
+        // ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑
+        
+    // ↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓
+    // INCOMPLETE! code+state redirect, and new redis entry for authentication code flow
+    return res.status(200).send({ message: "Authenticated successfully" })
+    // ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑
     }
 
     if (tValue.rtype === "register") {
