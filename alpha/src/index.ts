@@ -1,6 +1,6 @@
 import Express from "express";
-import core from "./core/cr.index.js";
-import client from "./client/lnt.index.js";
+import core from "./core/index.js";
+import client from "./client/index.js";
 
 
 const app = Express();
