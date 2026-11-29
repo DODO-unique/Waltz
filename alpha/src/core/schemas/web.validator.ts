@@ -5,6 +5,12 @@ export const formSubmissionSchema = z.object({
     body: z.record(z.string(), z.unknown())
 })
 
+export const preparedSubmissionSchema = formSubmissionSchema.extend({
+    attempt: z.number()
+})
+
+export type preparedSubmission = z.infer<typeof preparedSubmissionSchema>
+
 export type formSubmission = z.infer<typeof formSubmissionSchema>
 
 export const RegistrationSubmissionSchema = z.object({
