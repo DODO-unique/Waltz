@@ -1,9 +1,9 @@
 import { prisma } from '../../common/lib/prisma.js';
-import {ContractPacketSchema, type CreateClient, CreateClientSchema, SecuritySchema} from '../validators/operation.validator.js';
+import {ContractPacketSchema, type CreateClient, CreateClientSchema, SecuritySchema} from '../../common/validators/operation.validator.js';
 import type { persistenceResult } from '../types/types.js';
 import { fail, done } from '../../common/util/logger.js';
-import { addSecurity } from './add.security.repository.js';
-import { addContract } from './add.contract.respository.js';
+import { addSecurity } from './add.security.js';
+import { addContract } from './add.contract.js';
 
 export async function addClient(payload: CreateClient) : Promise<persistenceResult> {
     // CHeck if payload is valid:
