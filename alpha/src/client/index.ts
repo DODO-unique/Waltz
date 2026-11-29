@@ -1,7 +1,7 @@
 import { Router } from "express";
 import typeValidator from "../common/middleware/validation.middleware.js";
 import { CreateClientSchema } from "../common/validators/operation.validator.js";
-import { addClient } from "./repository/add.clients.repository.js";
+import { addClient } from "./repository/add.clients.js";
 import { fail } from "../common/util/logger.js";
 
 const client = Router();
