@@ -1,12 +1,15 @@
 import Express from "express";
 import core from "./core/index.js";
 import client from "./client/index.js";
+import swaggerUi from "swagger-ui-express";
+import swaggerJsDoc from "swagger-jsdoc";
+import { swaggerDocument } from "./common/lib/swagger.js";
 
 
 const app = Express();
 
 app.use(Express.json());
-
+app.use("/", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 // mount the client
 app.use("/client", client);
 // mount the core
