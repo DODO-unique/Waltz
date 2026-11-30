@@ -11,7 +11,7 @@ const route = Router();
 route.post("/redis/add/entry", async (req, res) => {
     info("Creating a redis entry. Query status/check to if it exists")
     await redisEntry({
-        Id: req.body.Id,
+        key: req.body.Id,
         value: req.body.value,
         expiry: req.body.expiry
     })

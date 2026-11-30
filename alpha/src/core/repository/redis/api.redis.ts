@@ -1,5 +1,5 @@
 import { type UUID } from "crypto";
-import type { transactionBody } from "../../types/core.types.js";
+import type { transactionBody } from "../../schemas/redis.validator.js";
 import { setEntry, getEntry } from "./core.redis.js";
 import {
 	incrementEntry,
@@ -13,8 +13,8 @@ export type trasactionPayload = {
 	tValue: transactionBody;
 	expiry: number;
 };
-export type testRedisPaylaod = {
-	Id: UUID;
+export type RedisPaylaod = {
+	key: string;
 	value: string;
 	expiry: number;
 };
@@ -59,11 +59,11 @@ export async function createTransaction(payload: trasactionPayload) {
 	);
 }
 /**
- * Stores a test value in Redis with the configured expiration time.
+ * Stores a value in Redis with the configured expiration time.
  * @param payload Redis key, value, and expiry in seconds.
  */
-export async function redisEntry(payload: testRedisPaylaod) {
-	await setEntry(payload.Id, payload.value, payload.expiry);
+export async function redisEntry(payload: RedisPaylaod) {
+	return await setEntry(payload.key, payload.value, payload.expiry);
 }
 
 /**
