@@ -1,8 +1,8 @@
 import type { Request, Response } from "express";
-import { redisEntry } from "../repository/redis/api.redis.js";
-import { type authorizationCodeIndex, type authorizationRecord } from "../schemas/redis.validator.js";
+import { getJSONParsedValue, redisEntry } from "../repository/redis/api.redis.js";
+import { authorizationRecordSchema, type authorizationCodeIndex, type authorizationRecord } from "../schemas/redis.validator.js";
 import { fail } from "../../common/util/logger.js";
-import { getEntryTtl } from "../repository/redis/core.redis.js";
+import { getEntry, getEntryTtl } from "../repository/redis/core.redis.js";
 import { authorizationQuerySchema } from "../schemas/web.validator.js";
 
 // Receiving the redirect
@@ -45,6 +45,10 @@ export async function addAuthRecord({
         return false;
     }
     return true;
+}
+
+export async function getAuthRecord(transactionId: string) {
+    return authorizationRecordSchema.safeParse(await getJSONParsedValue(`${transactionId}:auth-record`))
 }
 
 export async function addAuthCodeIndex(entry: authorizationRecord) {
