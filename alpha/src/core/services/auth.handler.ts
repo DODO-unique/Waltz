@@ -1,0 +1,48 @@
+import type { Request, Response } from "express";
+import { redisEntry } from "../repository/redis/api.redis.js";
+import { type authorizationRecord } from "../schemas/redis.validator.js";
+import { fail } from "../../common/util/logger.js";
+import { getEntryTtl } from "../repository/redis/core.redis.js";
+import { authorizationQuerySchema } from "../schemas/web.validator.js";
+
+// Receiving the redirect
+export async function addAuthRecord({
+    transactionId,
+    query,
+}: {
+    transactionId: string,
+    query: Request["query"],
+}): Promise<boolean> {
+
+    const submission = authorizationQuerySchema.safeParse(query);
+
+    if (!submission.success) {
+        fail("Query parameters were invalid. Aborting...");
+        // throw new Error("Received Invalid query");
+        return false;
+    }
+
+    const { state, code_challenge, code_challenge_method } = submission.data;
+    // generate a code:
+    const code = crypto.randomUUID();
+
+    const authRecord: authorizationRecord = {
+        code: code,
+        state: state as string,
+        codeChallenge: code_challenge,
+        codeChallengeMethod: code_challenge_method
+    }
+
+    const outcome = await redisEntry({
+        key: `${transactionId}:auth-record`,
+        value: JSON.stringify(authRecord),
+        expiry: await getEntryTtl(transactionId)
+    })
+
+    if (!outcome) {
+        fail("Couldn't create a redis entry for transaction. Returning false.");
+        // throw new Error("Couldn't create redis entry");
+        return false;
+    }
+    return true;
+}
