@@ -7,8 +7,8 @@ export const transactionBodySchema = z.object({
   contract: z.union([AuthContractSchema, RegistrationContractSchema]),
   schema: z.record(z.string(), z.custom<z.ZodType>()),
   callback_url: z.string(),
-  clientId: z.uuid().optional(),
-  authReqData: z.record(z.string(), z.unknown()).optional(),
+  clientId: z.uuid(),
+  authReqData: z.record(z.string(), z.unknown()),
 });
 
 export type transactionBody = z.infer<typeof transactionBodySchema>
