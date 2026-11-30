@@ -6,7 +6,7 @@ import { getClientContract } from "../repository/database/operational.database.j
 import { genAuthSchema, genRegistrationSchema } from "../schemas/generate.validator.js";
 import { createTransaction, getJSONParsedValue, isAlive, redisEntry } from "../repository/redis/api.redis.js";
 import process from "node:process";
-import { addAuthRecord } from "../services/auth.handler.js";
+import { addAuthRecord } from "../services/auth.code.handler.js";
 // import { AuthContract } from "../validators/waltz.contract.validator.js";
 
 const BASE_URL = process.env.BASE_URL

@@ -10,7 +10,7 @@ import { claimAuthAttempt } from "../repository/redis/api.redis.js";
 import { AuthRequestDataSchema, AuthSubmissionSchema, type preparedSubmission, formSubmissionSchema, RegistrationSubmissionSchema } from "../schemas/web.validator.js";
 import typeValidator from "../../common/middleware/validation.middleware.js";
 import { rateLimiter } from "../middleware/throttle.js";
-import { addAuthRecord } from "../services/auth.handler.js";
+import { addAuthRecord } from "../services/auth.code.handler.js";
 
 const route = Router();
 

@@ -10,7 +10,7 @@ import type { Response } from 'express';
 import type { authorizationCodeIndex, authorizationRecord, transactionBody } from '../schemas/redis.validator.js';
 import passwordHasher from '../security/hashing.js';
 import { getJSONParsedValue, redisEntry } from '../repository/redis/api.redis.js';
-import { addAuthCodeIndex } from '../services/auth.handler.js';
+import { addAuthCodeIndex } from '../services/auth.code.handler.js';
 
 function verifyCredentials({
 	submission,
