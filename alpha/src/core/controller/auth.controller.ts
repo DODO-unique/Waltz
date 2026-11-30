@@ -7,10 +7,10 @@ import {
 } from '../schemas/web.validator.js';
 import { done, fail } from '../../common/util/logger.js';
 import type { Response } from 'express';
-import type { transactionBody } from '../schemas/redis.validator.js';
+import type { authorizationCodeIndex, authorizationRecord, transactionBody } from '../schemas/redis.validator.js';
 import passwordHasher from '../security/hashing.js';
-import { signJWT } from '../security/jwt.handler.js';
-import { getSecret } from '../repository/database/operational.database.js';
+import { getJSONParsedValue, redisEntry } from '../repository/redis/api.redis.js';
+import { addAuthCodeIndex } from '../services/auth.handler.js';
 
 function verifyCredentials({
 	submission,
@@ -53,7 +53,7 @@ export default async function Authenticate({
 	validatedPayload: preparedSubmission;
 	res: Response;
 	tValue: transactionBody;
-}): Promise<null | boolean> {
+}): Promise<boolean> {
 	// parse the data that I got
 	// parse data from: 1. user's payload 2. client's auth data.
 	// We compare them later to authenticate user.
@@ -61,7 +61,7 @@ export default async function Authenticate({
 	if (!submission.success) {
 		fail('An error occurred while parsing authentication submission:', submission.error);
 		res.status(400).send(submission.error);
-		return null;
+		return false;
 	}
 
 	const authReqData = AuthRequestDataSchema.safeParse(tValue.authReqData);
@@ -71,14 +71,14 @@ export default async function Authenticate({
 			authReqData.success ? 'clientId missing' : authReqData.error,
 		);
 		res.status(500).send('Authentication transaction is incorrectly configured');
-		return null;
+		return false;
 	}
 	const passwordMatches = await passwordHasher({
 		submittedData: submission.data.password,
 		storedPassword: authReqData.data?.password,
 		res: res,
 	});
-	if (passwordMatches === null) return null;
+	if (!passwordMatches) return false;
 	const isAuthentic: boolean = verifyCredentials({
 		submission: submission.data,
 		authReqData: authReqData.data,
@@ -92,6 +92,29 @@ export default async function Authenticate({
 		// if user is authenticated, we store that result in a authentication code format.
 
 
+            const entry: authorizationRecord = await getJSONParsedValue(validatedPayload.tkey)
+    
+            if (!entry) {
+                fail("No such entry. Aborting...")
+                res.status(404).send("Transaction not found")
+                return false;
+            }
+
+			const outcome = addAuthCodeIndex(entry)
+			
+    
+            if (!outcome) {
+                fail("Couldn't create a redis entry for transaction. Returning false.");
+                res.status(500).send("Could not create a redis entry")
+                // throw new Error("Couldn't create redis entry");
+                return false;
+            }
+		// we will now attempt redirecting using the help of a handler
+
+	} else {
+		fail("User is not authentic.")
+		fail("Rejecting request was probably already sent so we are just closing this request")
+		return false
 	}
 
 	return true;
