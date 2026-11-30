@@ -10,7 +10,8 @@ import type { Response } from 'express';
 import type { authorizationCodeIndex, authorizationRecord, transactionBody } from '../schemas/redis.validator.js';
 import passwordHasher from '../security/hashing.js';
 import { getJSONParsedValue, redisEntry } from '../repository/redis/api.redis.js';
-import { addAuthCodeIndex } from '../services/auth.code.handler.js';
+import { addAuthCodeIndex, getAuthRecord } from '../services/auth.code.handler.js';
+import { getEntry } from '../repository/redis/core.redis.js';
 
 function verifyCredentials({
 	submission,
@@ -109,6 +110,16 @@ export default async function Authenticate({
                 // throw new Error("Couldn't create redis entry");
                 return false;
             }
+
+		const authRecord = await getAuthRecord(validatedPayload.tkey)
+
+		if(!authRecord.success) {
+			fail("Couldn't fetch any auth record.");
+
+			throw authRecord.error
+		}
+
+        res.redirect(`${tValue.callback_url}?code=${authRecord.data.code}&state=${authRecord.data.state}`)
 		// we will now attempt redirecting using the help of a handler
 
 	} else {
