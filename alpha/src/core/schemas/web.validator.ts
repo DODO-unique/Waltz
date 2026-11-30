@@ -45,3 +45,9 @@ export const AuthRequestDataSchema = z.object({
 export type authSubmission = z.infer<typeof AuthSubmissionSchema>
 export type authRequestData = z.infer<typeof AuthRequestDataSchema>
 export type authRequestPassword = z.infer<typeof AuthRequestPasswordSchema>
+
+export const authorizationQuerySchema = z.object({
+    state: z.string().min(1),
+    code_challenge: z.string().min(43).max(128),
+    code_challenge_method: z.literal("S256")
+});
