@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { redisEntry } from "../repository/redis/api.redis.js";
-import { type authorizationRecord } from "../schemas/redis.validator.js";
+import { type authorizationCodeIndex, type authorizationRecord } from "../schemas/redis.validator.js";
 import { fail } from "../../common/util/logger.js";
 import { getEntryTtl } from "../repository/redis/core.redis.js";
 import { authorizationQuerySchema } from "../schemas/web.validator.js";
@@ -45,4 +45,28 @@ export async function addAuthRecord({
         return false;
     }
     return true;
+}
+
+export async function addAuthCodeIndex(entry: authorizationRecord) {
+            
+    const authCode: authorizationCodeIndex = {
+        codeChallenge: entry.codeChallenge,
+        codeChallengeMethod: entry.codeChallengeMethod,
+        authCodeResult: {
+            success: true,
+            type: "auth",
+            body: {
+                outcome: true,
+                payload: null
+            }
+        }
+    }
+
+    const outcome = redisEntry({
+        key: `code:${entry.code}`,
+        value: JSON.stringify(authCode),
+        expiry: 300 // 5 minutes
+    })
+
+    return outcome;
 }
