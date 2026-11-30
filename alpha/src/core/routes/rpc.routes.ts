@@ -1,11 +1,12 @@
 import { Router } from "express";
-import { operationalRequestSchema } from "../schemas/core.validators.js";
+import { operationalRequestSchema, type operationalRequestType } from "../schemas/core.validators.js";
 import { autethenticator } from "../middleware/authentication.middleware.js";
 import { info, fail, done } from "../../common/util/logger.js";
 import { getClientContract } from "../repository/database/operational.database.js";
 import { genAuthSchema, genRegistrationSchema } from "../schemas/generate.validator.js";
 import { createTransaction, getJSONParsedValue, isAlive, redisEntry } from "../repository/redis/api.redis.js";
 import process from "node:process";
+import { addAuthRecord } from "../services/auth.handler.js";
 // import { AuthContract } from "../validators/waltz.contract.validator.js";
 
 const BASE_URL = process.env.BASE_URL
@@ -30,23 +31,17 @@ route.get("/request/fetch", async (req, res) => {
 })
 
 route.post("/request", autethenticator(), async (req, res) => {
-    const reqBody = operationalRequestSchema.safeParse(req.body)
+    const body: operationalRequestType = req.body;
 
-    if (!reqBody.success) {
-        fail(reqBody.error)
-        return res.status(400).send("Payload format is incorrect")
-    } 
-    done(reqBody.data)
-
-    if (reqBody.data.reqType === "auth") {
-        const contract = await getClientContract(reqBody.data.ID, "auth")
+    if (body.reqType === "auth") {
+        const contract = await getClientContract(body.ID, "auth")
         if (!contract.success) {
             fail("The error:", contract.details)
             return res.status(400).send(contract.details)
         }
         info(contract.details)
         const contractSchema = genAuthSchema(contract.details)
-        const parsedContract = contractSchema.safeParse(reqBody.data.reqBody)
+        const parsedContract = contractSchema.safeParse(body.reqBody)
         if (!parsedContract.success) {
             fail("An Error occured while parsing request body for contract schema. The error:", parsedContract.error)
             return res.status(400).send(parsedContract.error)
@@ -64,7 +59,7 @@ route.post("/request", autethenticator(), async (req, res) => {
                 contract: contract.details,
                 schema: contractSchema.shape,
                 callback_url: contract.callback_url,
-                clientId: reqBody.data.ID.clientId,
+                clientId: body.ID.clientId,
                 authReqData: parsedContract.data
             },
             expiry: 600 //10 minutes
@@ -83,15 +78,15 @@ route.post("/request", autethenticator(), async (req, res) => {
 
     // if the block above runs, a response is returned, if not the loop falls to register by default.
     // feels wrong to me..?
-    if (reqBody.data.reqType === "register") {
-        const contract = await getClientContract(reqBody.data.ID, "register")
+    if (body.reqType === "register") {
+        const contract = await getClientContract(body.ID, "register")
         if (!contract.success) {
             fail("The error:", contract.details)
             return res.status(400).send(contract.details)
         }
         info(contract.details)
         const contractSchema = genRegistrationSchema(contract.details)
-        const parsedContract = contractSchema.safeParse(reqBody.data.reqBody)
+        const parsedContract = contractSchema.safeParse(body.reqBody)
         if (!parsedContract.success) {
             fail("An Error occured while parsing request body for contract schema. The error:", parsedContract.error)
             return res.status(400).send(parsedContract.error)
@@ -106,7 +101,9 @@ route.post("/request", autethenticator(), async (req, res) => {
                 rtype: "register",
                 contract: contract.details,
                 schema: contractSchema.shape,
-                callback_url: contract.callback_url
+                callback_url: contract.callback_url,
+                clientId: body.ID.clientId,
+                authReqData: null
             },
             expiry: 600 //10 minutes
         })

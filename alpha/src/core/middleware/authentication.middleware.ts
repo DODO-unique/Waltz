@@ -2,6 +2,7 @@ import type { RequestHandler } from "express";
 import jwt from "jsonwebtoken";
 import { getSecret } from "../repository/database/operational.database.js";
 import { fail, info } from "../../common/util/logger.js";
+import { operationalRequestSchema } from "../schemas/core.validators.js";
 
 
 /**
@@ -27,6 +28,7 @@ export const autethenticator = (): RequestHandler => {
         const token = req.headers.authorization?.split(" ")[1]
 
         // we need the client id to fetch client secret to verify jwt
+        // WE NEED THE CLIENT ID IN BODY TO SEARCH FOR THE SECRET AND GET IT FROM MY SERVICE.
         const { clientId } = req.body
 
         if (typeof clientId === "undefined") {
@@ -49,8 +51,15 @@ export const autethenticator = (): RequestHandler => {
         }
         try {
             let payload = jwt.verify(token, secret, { algorithms: ['HS256']})
-            if (typeof payload === "string") payload = JSON.parse(payload)
+            if (typeof payload === "string") payload = JSON.parse(payload);
             req.body = payload;
+            const reqBody = operationalRequestSchema.safeParse(payload)
+            
+            if (!reqBody.success) {
+                fail(reqBody.error)
+                return res.status(400).send("Payload format is incorrect")
+            } 
+            req.body = reqBody.data;
             info("Leaving authenticator middleware")
             next();
         } catch (err) {
