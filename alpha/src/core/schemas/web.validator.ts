@@ -29,13 +29,19 @@ export const AuthSubmissionSchema = z.object({
     password: z.string().min(1),
 });
 
+
+const AuthRequestPasswordSchema = z.object({
+    hash: z.string().min(1),
+    salt: z.string().min(1),  
+})
 export const AuthRequestDataSchema = z.object({
     identifier: z.object({
         email: z.email().optional(),
         username: z.string().min(1).optional(),
     }).refine(value => value.email || value.username),
-    password: z.object({
-        hash: z.string().min(1),
-        salt: z.string().min(1),
-    }),
+    password: AuthRequestPasswordSchema
 });
+
+export type authSubmission = z.infer<typeof AuthSubmissionSchema>
+export type authRequestData = z.infer<typeof AuthRequestDataSchema>
+export type authRequestPassword = z.infer<typeof AuthRequestPasswordSchema>
