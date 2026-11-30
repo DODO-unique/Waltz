@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { getJSONParsedValue, getRawValue, isAlive } from "../repository/redis/api.redis.js";
 import { fail } from "../../common/util/logger.js";
-import type { transactionBody } from "../types/core.types.js";
+import type { transactionBody } from "../schemas/redis.validator.js";
 import fs from "node:fs";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
@@ -10,6 +10,7 @@ import { claimAuthAttempt } from "../repository/redis/api.redis.js";
 import { AuthRequestDataSchema, AuthSubmissionSchema, type preparedSubmission, formSubmissionSchema, RegistrationSubmissionSchema } from "../schemas/web.validator.js";
 import typeValidator from "../../common/middleware/validation.middleware.js";
 import { rateLimiter } from "../middleware/throttle.js";
+import { addAuthRecord } from "../services/auth.handler.js";
 
 const route = Router();
 
@@ -18,11 +19,22 @@ route.get("/health", (_, res) => {
 })
 
 route.get("/:id", async (req, res) => {
+    // this is the redirect URL
     const tKey = req.params.id
 
-    const tValue = await isAlive(tKey)
+    // it would come with multiple queries
+    const outcome =  addAuthRecord({
+        transactionId: tKey,
+        query: req.query
+    })
 
-    if (!tValue) {
+    if (!outcome) {
+        return res.status(400).send("Invalid Query String.");
+    }
+
+    const transactionStatus = await isAlive(tKey)
+
+    if (!transactionStatus) {
         fail("No such key. Aborting...")
         return res.status(404).send("No such user")
     }
