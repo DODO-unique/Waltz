@@ -17,8 +17,12 @@ app.use("/client", client);
 app.use(core);
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
-await redis.connect();
-info("Redis connected!");
+try {
+    await redis.connect();
+    info("Redis connected!");
+} catch (err) {
+    throw new Error(err instanceof Error ? err.message : String(err));
+}
 
 const PORT = 3000;
 
