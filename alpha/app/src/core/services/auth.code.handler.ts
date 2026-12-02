@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { getJSONParsedValue, redisEntry } from "../repository/redis/api.redis.js";
 import { authorizationRecordSchema, type authorizationCodeIndex, type authorizationRecord } from "../schemas/redis.validator.js";
-import { fail } from "../../common/util/logger.js";
+import { fail, info } from "../../common/util/logger.js";
 import { getEntry, getEntryTtl } from "../repository/redis/core.redis.js";
 import { authorizationQuerySchema } from "../schemas/web.validator.js";
 
@@ -33,10 +33,18 @@ export async function addAuthRecord({
         codeChallengeMethod: code_challenge_method
     }
 
+    const authRecordKey = `${transactionId}:auth-record`
+    const TTL = await getEntryTtl(transactionId)
+
+    if (TTL <= 0) {
+        fail("The transaction seems to be expired. Dropping request")
+        return false;
+    }
+
     const outcome = await redisEntry({
-        key: `${transactionId}:auth-record`,
+        key: authRecordKey,
         value: JSON.stringify(authRecord),
-        expiry: await getEntryTtl(transactionId)
+        expiry: TTL
     })
 
     if (!outcome) {
@@ -44,11 +52,15 @@ export async function addAuthRecord({
         // throw new Error("Couldn't create redis entry");
         return false;
     }
+    info(`Outcome: ${outcome}\nadded entry in Redis:\n key: ${transactionId}:auth-record, value: ${(await getAuthRecord(transactionId)).data}, with expiry: ${await getEntryTtl(authRecordKey)}`)
+
     return true;
 }
 
 export async function getAuthRecord(transactionId: string) {
-    return authorizationRecordSchema.safeParse(await getJSONParsedValue(`${transactionId}:auth-record`))
+    const authRecord = await getJSONParsedValue(`${transactionId}:auth-record`)
+    console.log(authRecord)
+    return authorizationRecordSchema.safeParse(authRecord)
 }
 
 export async function addAuthCodeIndex(entry: authorizationRecord) {
