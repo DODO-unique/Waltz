@@ -1,7 +1,7 @@
 import { build } from "esbuild";
 
 await build({
-  entryPoints: ["public/form.jsx"],
+  entryPoints: ["./public/src/form.jsx"],
   bundle: true,
   platform: "browser",
   format: "iife",
