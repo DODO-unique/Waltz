@@ -63,6 +63,11 @@ route.get('/:id/form.js', async (req, res) => {
 	return res.type('application/javascript').send(script);
 });
 
+route.get('/:id/style.css', (_, res) => {
+	const stylesheet = fs.readFileSync('./public/style.css', 'utf-8');
+	return res.type('text/css').send(stylesheet);
+});
+
 route.post('/submit', typeValidator(formSubmissionSchema), rateLimiter(), async (req, res) => {
 	const validatedPayload: preparedSubmission = req.body;
 
