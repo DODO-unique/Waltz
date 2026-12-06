@@ -29,6 +29,9 @@ app.get("/auth/callback", (req, res) => {
         code : req.query.code,
         state : req.query.state
     })
+    return res.send({
+        "Got you" : "Cheers 🥂"
+    })
 })
 
 app.listen(PORT, () => {
