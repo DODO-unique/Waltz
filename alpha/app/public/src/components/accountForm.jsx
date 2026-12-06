@@ -100,6 +100,16 @@ export default function AccountForm() {
         return;
       }
 
+      if (response.status === 200) {
+        clearMessages();
+        setSubmitting(false)
+        setAuthenticationLocked(true);
+        setSuccess("Authenticated! Redirecting you to origin")
+        console.log("Authenticated! Redirecting to: ", result.redirectURL)
+        window.open(result.redirectURL, "_blank")
+        return;
+      }
+
       if (response.status === 429) {
         setAuthenticationLocked(true);
         setError(
