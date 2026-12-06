@@ -20,6 +20,12 @@ route.get('/health', (_, res) => {
 	return res.status(200).send('Endpoint working!');
 });
 
+route.get('/style.css', (_, res) => {
+	info("Reached styleesheet")
+	const stylesheet = fs.readFileSync('./public/style.css', 'utf-8');
+	return res.type('text/css').send(stylesheet);
+});
+
 route.get('/:id', idValidator(), checkKey(), async (req, res) => {
 	const tKey  = req.body;
 
@@ -61,11 +67,6 @@ route.get('/:id/form.js', async (req, res) => {
 	script = script.replace('__EXPRESS_FORM_SCHEMA_B64URL_V1__', schema);
 
 	return res.type('application/javascript').send(script);
-});
-
-route.get('/:id/style.css', (_, res) => {
-	const stylesheet = fs.readFileSync('./public/style.css', 'utf-8');
-	return res.type('text/css').send(stylesheet);
 });
 
 route.post('/submit', typeValidator(formSubmissionSchema), rateLimiter(), async (req, res) => {
