@@ -79,7 +79,13 @@ export default async function Authenticate({
 		storedPassword: authReqData.data?.password,
 		res: res,
 	});
-	if (!passwordMatches) return false;
+	if (!passwordMatches){ 
+		fail("Password does not match. Aborting.")
+		res.status(401).send({
+			message: "Invalid email or password"
+		})
+		return false;
+	};
 	const isAuthentic: boolean = verifyCredentials({
 		submission: submission.data,
 		authReqData: authReqData.data,
@@ -119,8 +125,18 @@ export default async function Authenticate({
 			throw authRecord.error
 		}
 
-        res.redirect(`${tValue.callback_url}?code=${authRecord.data.code}&state=${authRecord.data.state}`)
-		// we will now attempt redirecting using the help of a handler
+		const redirectURL = new URL(tValue.callback_url)
+
+		redirectURL.searchParams.set("code", authRecord.data.code)
+		redirectURL.searchParams.set("state", authRecord.data.state)
+
+		res.status(200).send({
+			status: "Success",
+			redirectURL: redirectURL
+		})
+
+		// res.header("Access-Control-Allow-Origin", tValue.callback_url)
+        // res.redirect(redirectURL.toString())
 
 	} else {
 		fail("User is not authentic.")
