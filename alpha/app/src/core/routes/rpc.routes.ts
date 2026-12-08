@@ -1,0 +1,122 @@
+import { Router } from "express";
+import { operationalRequestSchema, type operationalRequestType } from "../schemas/core.validators.js";
+import { autethenticator } from "../middleware/authentication.middleware.js";
+import { info, fail, done } from "../../common/util/logger.js";
+import { getClientContract } from "../repository/database/operational.database.js";
+import { genAuthSchema, genRegistrationSchema } from "../schemas/generate.validator.js";
+import { createTransaction, getJSONParsedValue, isAlive, redisEntry } from "../repository/redis/api.redis.js";
+import process from "node:process";
+import { addAuthRecord } from "../services/auth.code.handler.js";
+// import { AuthContract } from "../validators/waltz.contract.validator.js";
+
+const BASE_URL = process.env.BASE_URL
+
+if (typeof BASE_URL === "undefined") {
+    fail("Base URL is undefined")
+}
+
+
+const route = Router();
+
+route.get("/status", (req, res) => {
+    return res.status(200).send("Service is available.")
+})
+
+route.get("/request/fetch", async (req, res) => {
+    const result = await getJSONParsedValue(req.query.tkey as string)
+    return res.send({
+        Tkey : req.query.tkey,
+        Tvalue: result
+    })
+})
+
+route.post("/request", autethenticator(), async (req, res) => {
+    const body: operationalRequestType = req.body;
+
+    if (body.reqType === "auth") {
+        const contract = await getClientContract(body.ID, "auth")
+        if (!contract.success) {
+            fail("The error:", contract.details)
+            return res.status(400).send(contract.details)
+        }
+        info(contract.details)
+        const contractSchema = genAuthSchema(contract.details)
+        const parsedContract = contractSchema.safeParse(body.reqBody)
+        if (!parsedContract.success) {
+            fail("An Error occured while parsing request body for contract schema. The error:", parsedContract.error)
+            return res.status(400).send(parsedContract.error)
+        }
+        // we parsed up a auth contract. We must create configurations. These configurations would be stored in Redis schema
+
+        // create a transaction
+        const transactionId = crypto.randomUUID()
+        const transactionURL = `${BASE_URL}/waltz/${transactionId}`
+        
+        const result = await createTransaction({
+            tKey: transactionId,
+            tValue: {
+                rtype: "auth",
+                contract: contract.details,
+                schema: contractSchema.shape,
+                callback_url: contract.callback_url,
+                clientId: body.ID.clientId,
+                authReqData: parsedContract.data
+            },
+            expiry: 600 //10 minutes
+        })
+
+        if (result !== "OK") {
+            fail("Error Occured while creating transaction entry. Aborting... ")
+            return res.status(400).send("Could not create redis entry")
+        }
+
+        return res.status(200).send({
+            transactionId: transactionId,
+            transactionURL: transactionURL
+        })
+    }
+
+    // if the block above runs, a response is returned, if not the loop falls to register by default.
+    // feels wrong to me..?
+    if (body.reqType === "register") {
+        const contract = await getClientContract(body.ID, "register")
+        if (!contract.success) {
+            fail("The error:", contract.details)
+            return res.status(400).send(contract.details)
+        }
+        info(contract.details)
+        const contractSchema = genRegistrationSchema(contract.details)
+        const parsedContract = contractSchema.safeParse(body.reqBody)
+        if (!parsedContract.success) {
+            fail("An Error occured while parsing request body for contract schema. The error:", parsedContract.error)
+            return res.status(400).send(parsedContract.error)
+        }
+
+        const transactionId = crypto.randomUUID()
+        const transactionURL = `https://${BASE_URL}/waltz/${transactionId}`
+
+        const result = await createTransaction({
+            tKey: transactionId,
+            tValue: {
+                rtype: "register",
+                contract: contract.details,
+                schema: contractSchema.shape,
+                callback_url: contract.callback_url,
+                clientId: body.ID.clientId,
+                authReqData: null
+            },
+            expiry: 600 //10 minutes
+        })
+
+        if (result !== "OK") {
+            fail("Error Occured while creating transaction entry. Aborting... ")
+            return res.status(400).send("Could not create redis entry")
+        }
+
+        return res.status(200).send({
+            transactionId: transactionId,
+            transactionURL: transactionURL
+        })
+    }
+})
+export default route;
